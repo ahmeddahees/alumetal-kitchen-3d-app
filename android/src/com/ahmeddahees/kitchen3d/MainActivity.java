@@ -15,6 +15,7 @@ import android.util.Base64;
 import android.webkit.ConsoleMessage;
 import android.webkit.DownloadListener;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -52,6 +53,9 @@ public class MainActivity extends Activity {
     private File updateDir;
     private File versionFile;
     private volatile int activeVersion = BUNDLED_VERSION;
+    private final Bridge bridge = new Bridge();
+    private ValueCallback<Uri[]> filePathCallback;
+    private static final int REQ_FILE = 4101;
 
     private static final String SHIM =
         "(function(){if(window.__appShell)return;window.__appShell=1;" +
@@ -91,12 +95,30 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
 
-        web.addJavascriptInterface(new Bridge(), "AndroidApp");
+        web.addJavascriptInterface(bridge, "AndroidApp");
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onConsoleMessage(ConsoleMessage m) {
                 return true;
+            }
+
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> cb,
+                                             FileChooserParams params) {
+                if (filePathCallback != null) {
+                    filePathCallback.onReceiveValue(null);
+                }
+                filePathCallback = cb;
+                try {
+                    Intent i = params.createIntent();
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    startActivityForResult(i, REQ_FILE);
+                    return true;
+                } catch (Exception e) {
+                    filePathCallback = null;
+                    return false;
+                }
             }
         });
         web.setDownloadListener(new DownloadListener() {
@@ -106,7 +128,7 @@ public class MainActivity extends Activity {
                     int i = url.indexOf(',');
                     if (i > 0) {
                         try {
-                            AndroidApp.saveFile("export", url.substring(i + 1), mime);
+                            bridge.saveFile("export", url.substring(i + 1), mime);
                         } catch (Exception e) {
                         }
                     }
@@ -126,6 +148,22 @@ public class MainActivity extends Activity {
                 checkUpdate();
             }
         }).start();
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        if (req == REQ_FILE) {
+            if (filePathCallback != null) {
+                Uri[] out = null;
+                if (res == RESULT_OK && data != null && data.getData() != null) {
+                    out = new Uri[]{data.getData()};
+                }
+                filePathCallback.onReceiveValue(out);
+                filePathCallback = null;
+            }
+            return;
+        }
+        super.onActivityResult(req, res, data);
     }
 
     @Override
