@@ -17,6 +17,7 @@ import android.webkit.DownloadListener;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -55,6 +56,7 @@ public class MainActivity extends Activity {
     private volatile int activeVersion = BUNDLED_VERSION;
     private final Bridge bridge = new Bridge();
     private ValueCallback<Uri[]> filePathCallback;
+    private boolean retriedBundled = false;
     private static final int REQ_FILE = 4101;
 
     private static final String SHIM =
@@ -81,6 +83,12 @@ public class MainActivity extends Activity {
         updateDir.mkdirs();
         versionFile = new File(updateDir, "version.txt");
         activeVersion = Math.max(BUNDLED_VERSION, readStoredVersion());
+        if (activeVersion > BUNDLED_VERSION) {
+            File f = new File(updateDir, "index.html");
+            if (!f.exists() || f.length() < 1024) {
+                dropUpdate();
+            }
+        }
 
         web = new WebView(this);
         WebSettings s = web.getSettings();
@@ -293,6 +301,18 @@ public class MainActivity extends Activity {
         return null;
     }
 
+    private void dropUpdate() {
+        try {
+            new File(updateDir, "index.html").delete();
+        } catch (Exception e) {
+        }
+        try {
+            versionFile.delete();
+        } catch (Exception e) {
+        }
+        activeVersion = BUNDLED_VERSION;
+    }
+
     // ---------- page serving ----------
 
     private class Client extends WebViewClient {
@@ -309,8 +329,12 @@ public class MainActivity extends Activity {
             try {
                 if (name.equals("index.html")) {
                     File f = new File(updateDir, "index.html");
-                    if (activeVersion > BUNDLED_VERSION && f.exists()) {
-                        return resp(new FileInputStream(f), "text/html");
+                    if (activeVersion > BUNDLED_VERSION && f.exists() && f.length() >= 1024) {
+                        try {
+                            return resp(new FileInputStream(f), "text/html");
+                        } catch (IOException e) {
+                            dropUpdate();
+                        }
                     }
                     return resp(getAssets().open("index.html"), "text/html");
                 }
@@ -334,6 +358,18 @@ public class MainActivity extends Activity {
             h.put("Cache-Control", "no-store");
             WebResourceResponse r = new WebResourceResponse(mime, "utf-8", 200, "OK", h, in);
             return r;
+        }
+
+        @Override
+        public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
+            if (req != null && req.isForMainFrame() && !retriedBundled) {
+                Uri u = req.getUrl();
+                if (u != null && "appassets.local".equals(u.getHost())) {
+                    retriedBundled = true;
+                    dropUpdate();
+                    view.loadUrl(ORIGIN + "index.html");
+                }
+            }
         }
 
         @Override
