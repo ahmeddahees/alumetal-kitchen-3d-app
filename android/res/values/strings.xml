@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">مصمم مطابخ ألوميتال 3D</string>
+    <string name="update_pubkey">MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxIj47E3O/AxaJotaI3wy3f2Y5oVtmK5Idw/+a9IMPiCbHGPYrw6F15rjN+hSFKwVDGW8sUTD0dY929FKIEwUVzuAkf/jXsPehVLrumequ+hHNhVKKrKNWr4YEHS9xIMyku6CdRgWImYugS20jD7ujEJiZk5Omc2cqaB9AJQBZ8PTUPKei+czX9jSOEJa0IWncjNJ14t4mwbySo+TGt8Y6mtWJDw1mJvrrvkwpQC+OeiTc1sythV/XQEa0mo6unzEha5qkSv3/yYqnjm39hCBNP2CfVYr4Xma0RTM/6gzGKhu0abC9UMYHSx89fqePQdj5akWL6xmpEMJ4kb4+SjSzwIDAQAB</string>
+    <string name="feed_url" translatable="false">https://ahmeddahees.github.io/alumetal-kitchen-3d-app/update.json</string>
+</resources>
